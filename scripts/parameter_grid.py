@@ -334,7 +334,7 @@ def get_combination(grid, combination_id):
             f"Invalid combination_id: {combination_id}"
         )
 
-    return result.iloc[0].to_dict()
+    return return result.to_dict("records")[0]
 
 
 def save_grid(grid, output_path):
