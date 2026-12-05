@@ -1,0 +1,275 @@
+
+# Software Market Dynamics
+# Directed Watts-Strogatz Network Model
+
+project:
+  name: software_market_dynamics
+  random_seed: 42
+  output_dir: results
+
+# --------------------------------------------------
+# Network generation
+# --------------------------------------------------
+
+network:
+
+  type: directed_watts_strogatz
+
+  # Number of institutions
+  N:
+    - 100
+    - 500
+    - 1000
+    - 5000
+
+  # Initial ring neighborhood radius
+  # Equal to the mean in-degree and mean out-degree
+  R:
+    - 2
+    - 5
+    - 10
+    - 20
+
+  # Rewiring probability
+  xi:
+    - 0.0
+    - 0.001
+    - 0.005
+    - 0.01
+    - 0.02
+    - 0.05
+    - 0.1
+    - 0.2
+    - 0.5
+    - 1.0
+
+  allow_directed_cycles: true
+  allow_reciprocal_edges: false
+  allow_duplicate_edges: false
+
+  preserve_edge_count: true
+  preserve_out_degree: true
+
+  # Self-edges are handled by the dynamic model
+  include_self_loops: false
+
+  reuse_networks: true
+
+  # To be determined after pilot
+  n_realizations: null
+
+# --------------------------------------------------
+# Topology characterization
+# --------------------------------------------------
+
+topology:
+
+  exclude_self_loops: true
+
+  metrics:
+    directed_clustering_coefficient: true
+    mean_directed_path_length: true
+    directed_global_efficiency: true
+    largest_scc_fraction: true
+
+  # Average path length over reachable ordered pairs
+  path_length_scope: reachable_pairs
+
+  # Reference networks from the same network family
+  reference:
+    regular_xi: 0.0
+    rewired_xi: 1.0
+
+  filtering:
+    enabled: false
+
+    # Pilot-dependent thresholds
+    min_relative_clustering: null
+    max_relative_path_length: null
+    min_global_efficiency: null
+    min_largest_scc_fraction: null
+
+    retain_reference_networks: true
+
+# --------------------------------------------------
+# Software market parameters
+# --------------------------------------------------
+
+market:
+
+  # Number of competing software products
+  M:
+    - 2
+    - 3
+    - 5
+    - 10
+
+  initialization:
+    method: equal_probability
+    include_single_software_states: true
+    include_uniform_state: true
+
+# --------------------------------------------------
+# Stochastic dynamics
+# --------------------------------------------------
+
+dynamics:
+
+  # Probability of activating the inertia self-edge
+  p:
+    - 0.0
+    - 0.1
+    - 0.25
+    - 0.5
+    - 0.75
+    - 1.0
+
+  inertia:
+    state_reference: current
+    sampling: softmax
+    activation: bernoulli
+
+  # beta = beta_scaled * sqrt(M)
+  beta_parameterization: scaled
+
+  beta_scaled:
+    - 0.0
+    - 0.25
+    - 0.5
+    - 0.75
+    - 0.9
+    - 1.0
+    - 1.1
+    - 1.25
+    - 1.5
+    - 2.0
+    - 3.0
+    - 5.0
+    - 10.0
+
+  # Weight of each software request
+  w:
+    - 0.01
+    - 0.05
+    - 0.1
+    - 0.5
+    - 1.0
+
+  request_sampling: categorical_softmax
+  requests_per_active_edge: 1
+  update_mode: synchronous
+  normalization: l2
+  explicit_temporal_decay: false
+
+# --------------------------------------------------
+# Outcome characterization
+# --------------------------------------------------
+
+outcome:
+
+  institutional_share: squared_state
+  global_share: mean_institutional_share
+
+  global_entropy: true
+  mean_institutional_entropy: true
+  normalize_entropy: true
+
+  time_averaging:
+    enabled: false
+    window: null
+
+# --------------------------------------------------
+# Data recording
+# --------------------------------------------------
+
+recording:
+
+  interval: 1
+
+  global_software_shares: true
+  global_entropy: true
+  mean_institutional_entropy: true
+
+  initial_institutional_states: true
+  final_institutional_states: true
+
+  # Avoid storing an N x M x T array by default
+  institutional_state_trajectory: false
+
+  topology_metrics: true
+  random_seeds: true
+
+  save_network_edges: true
+
+# --------------------------------------------------
+# Pilot simulations
+# --------------------------------------------------
+
+pilot:
+
+  enabled: true
+
+  N:
+    - 100
+    - 500
+
+  M:
+    - 2
+    - 5
+
+  R:
+    - 5
+
+  xi:
+    - 0.0
+    - 0.01
+    - 0.1
+    - 1.0
+
+  p:
+    - 0.0
+    - 0.5
+    - 1.0
+
+  beta_scaled:
+    - 0.5
+    - 1.0
+    - 2.0
+    - 5.0
+
+  w:
+    - 0.1
+
+  n_steps: 10000
+  n_network_realizations: 3
+  n_dynamic_realizations: 5
+
+  record_runtime: true
+  record_peak_memory: true
+
+# --------------------------------------------------
+# Production Monte Carlo
+# --------------------------------------------------
+
+production:
+
+  # To be determined from pilot results
+  n_steps: null
+  n_network_realizations: null
+  n_dynamic_realizations: null
+
+  early_stopping: false
+
+# --------------------------------------------------
+# Visualization
+# --------------------------------------------------
+
+visualization:
+
+  stacked_area_plots: true
+  entropy_trajectories: true
+  phase_diagrams: true
+  topology_distributions: true
+
+  figure_format: pdf
+  dpi: 300
