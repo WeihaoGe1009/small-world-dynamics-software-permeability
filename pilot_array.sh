@@ -29,7 +29,7 @@ echo "Offset: ${OFFSET}"
 echo "Combination ID: ${COMBINATION_ID}"
 echo "Config: ${CONFIG}"
 
-python -u pilot.py \
+python -u scripts/pilot.py \
     --config "${CONFIG}" \
     --stage simulate \
     --combination-id "${COMBINATION_ID}"
