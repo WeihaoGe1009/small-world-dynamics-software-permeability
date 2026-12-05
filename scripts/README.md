@@ -10,3 +10,4 @@
 | `simulation.py` | Implements synchronous stochastic software preference dynamics with probabilistic inertia self-edges and L2 normalization. |
 | `outcome.py` | Calculates institutional and global software shares, normalized global entropy, and normalized mean institutional entropy. |
 | `pilot.py` | Coordinates network preparation, independent pilot simulations, result storage, and summary collection. |
+| `pilot_analysis.py` | Analyzes pilot network topology, stochastic trajectories, computational resource requirements, batch size estimates, and Slurm job diagnostics. |
