@@ -19,6 +19,6 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 
-python -u pilot.py \
+python -u scripts/pilot.py \
     --config "${CONFIG}" \
     --stage prepare
