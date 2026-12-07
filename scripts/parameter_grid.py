@@ -334,7 +334,7 @@ def get_combination(grid, combination_id):
             f"Invalid combination_id: {combination_id}"
         )
 
-    return return result.to_dict("records")[0]
+    return result.to_dict("records")[0]
 
 
 def save_grid(grid, output_path):
@@ -389,6 +389,181 @@ def generate_parameter_grids(
     )
 
     return network_realizations, dynamics_grid
+
+from itertools import product
+
+
+def generate_production_parameter_grid(config):
+    """Expand production sweeps and deduplicate parameter combinations."""
+
+    parameter_names = (
+        "N", "M", "R", "xi", "p", "beta_scaled", "w"
+    )
+
+    sweeps = config["production"]["sweeps"]
+    combinations = {}
+
+    for sweep_name, sweep in sweeps.items():
+
+        missing = set(parameter_names) - set(sweep)
+
+        if missing:
+            raise ValueError(
+                f"Sweep {sweep_name} missing parameters: {missing}"
+            )
+
+        for values in product(
+            *(sweep[name] for name in parameter_names)
+        ):
+
+            if values not in combinations:
+                combinations[values] = []
+
+            combinations[values].append(sweep_name)
+
+    rows = []
+
+    for values, sweep_names in sorted(combinations.items()):
+
+        row = dict(zip(parameter_names, values))
+
+        row["parameter_group_id"] = len(rows)
+
+        row["beta"] = (
+            row["beta_scaled"] * np.sqrt(row["M"])
+        )
+
+        row["sweeps"] = ";".join(sorted(set(sweep_names)))
+
+        rows.append(row)
+
+    return pd.DataFrame(rows)
+
+
+def generate_production_network_grid(parameter_grid):
+    """Extract unique topology parameter combinations."""
+
+    network_grid = (
+        parameter_grid[["N", "R", "xi"]]
+        .drop_duplicates()
+        .sort_values(["N", "R", "xi"])
+        .reset_index(drop=True)
+    )
+
+    network_grid.insert(
+        0,
+        "network_combination_id",
+        range(len(network_grid)),
+    )
+
+    return network_grid
+
+def generate_production_simulation_grid(
+    config,
+    parameter_grid,
+    network_realizations,
+):
+    """Expand production parameter groups into simulation cases."""
+
+    n_network = int(
+        config["production"]["n_network_realizations"]
+    )
+
+    n_dynamic = int(
+        config["production"]["n_dynamic_realizations"]
+    )
+
+    master_seed = int(
+        config["project"]["random_seed"]
+    )
+
+    rows = []
+
+    network_groups = network_realizations.groupby(
+        ["N", "R", "xi"],
+        sort=False,
+    )
+
+    for parameters in parameter_grid.to_dict("records"):
+
+        topology_key = (
+            parameters["N"],
+            parameters["R"],
+            parameters["xi"],
+        )
+
+        networks = (
+            network_groups.get_group(topology_key)
+            .sort_values("network_id")
+        )
+
+        if len(networks) != n_network:
+            raise ValueError(
+                f"Unexpected number of network realizations "
+                f"for {topology_key}: {len(networks)} "
+                f"(expected {n_network})"
+            )
+
+        for network in networks.to_dict("records"):
+
+            network_id = int(network["network_id"])
+
+            for dynamic_id in range(n_dynamic):
+
+                seed_sequence = np.random.SeedSequence(
+                    [
+                        master_seed,
+                        202,
+                        int(parameters["parameter_group_id"]),
+                        network_id,
+                        dynamic_id,
+                    ]
+                )
+
+                dynamic_seed = int(
+                    seed_sequence.generate_state(
+                        1,
+                        dtype=np.uint64,
+                    )[0]
+                )
+
+                row = {
+                    **parameters,
+                    "combination_id": len(rows),
+                    "network_combination_id": int(
+                        network["network_combination_id"]
+                    ),
+                    "network_id": network_id,
+                    "network_seed": int(
+                        network["network_seed"]
+                    ),
+                    "dynamic_realization_id": dynamic_id,
+                    "dynamic_seed": dynamic_seed,
+                }
+
+                rows.append(row)
+
+    grid = pd.DataFrame(rows)
+
+    grid["network_seed"] = grid["network_seed"].astype(
+        np.uint64
+    )
+
+    grid["dynamic_seed"] = grid["dynamic_seed"].astype(
+        np.uint64
+    )
+
+    expected_cases = (
+        len(parameter_grid) * n_network * n_dynamic
+    )
+
+    if len(grid) != expected_cases:
+        raise RuntimeError(
+            f"Generated {len(grid)} simulation cases; "
+            f"expected {expected_cases}"
+        )
+
+    return grid
 
 
 def main():
